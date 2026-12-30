@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>不哇唧唧 · 今日打卡</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  /* ================= 视觉 Token（浅色） ================= */
+  :root{
+    --primary:#60A5FA;
+    --primary-soft:#EFF6FF;
+    --bg:#F8FAFC;
+    --card:#FFFFFF;
+    --border:#E5E7EB;
+    --text-1:#1F2937;
+    --text-2:#6B7280;
+    --text-3:#9CA3AF;
+    --success:#34D399;
+    --warn:#FBBF24;
+    --muted:#9CA3AF;
+    --danger:#F87171;
+    --shadow-card: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+    --shadow-pressed: inset 0 1px 2px rgba(15,23,42,.08);
+    --toast-bg:#1F2937;
+    --toast-fg:#FFFFFF;
+    --overlay: rgba(15,23,42,.35);
+  }
+  *{ -webkit-tap-highlight-color: transparent; }
+  html,body{ background:var(--bg); color:var(--text-1); }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:22px;
+    transition:background .2s ease-out, color .2s ease-out;
+  }
+  svg.lucide{ stroke-width:1.75; }
+
+  /* ---------- 卡片 ---------- */
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow-card); }
+
+  /* ---------- 任务卡（64px） ---------- */
+  .task-card{
+    display:flex; align-items:center; gap:12px;
+    padding:0 12px 0 16px; border-radius:12px;
+    background:var(--card); border:1px solid var(--border);
+    box-shadow:var(--shadow-card);
+    transition:transform .15s ease-out, box-shadow .15s ease-out, opacity .15s ease-out;
+    position:relative; overflow:hidden;
+    height:64px; min-height:64px;
+  }
+  .task-card:hover{ transform:translateY(-1px); }
+  .task-card:active{ box-shadow:var(--shadow-pressed); }
+  .task-card.is-done .task-name{ color:var(--text-2); }
+  .task-card.is-skip{ opacity:.6; }
+  .task-card.is-skip .task-name{ text-decoration:line-through; color:var(--text-2); }
+  .task-card.is-makeup::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--warn); }
+  .task-card.dragging{ box-shadow:var(--shadow-card); transform:scale(1.01); opacity:.95; touch-action:none; }
+  .task-name{ font-size:16px; line-height:24px; font-weight:600; }
+  .task-sub{ font-size:12px; line-height:18px; color:var(--text-2); margin-top:0; }
+
+  /* ---------- 勾选圈 ---------- */
+  .check-btn{ width:44px; height:44px; margin-left:-8px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .check-circle{
+    width:28px; height:28px; border-radius:50%;
+    border:2px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; transition:border-color .15s ease-out, background .15s ease-out;
+    background:var(--card);
+  }
+  .check-btn:hover .check-circle{ border-color:var(--primary); }
+  .check-circle svg{ width:15px; height:15px; stroke-width:3; }
+  .check-circle.done{ background:var(--primary); border-color:var(--primary); }
+  .check-circle.skip{ background:var(--muted); border-color:var(--muted); }
+  .check-circle.makeup{ background:var(--warn); border-color:var(--warn); }
+  @keyframes pop{ 0%{transform:scale(.88)} 100%{transform:scale(1)} }
+  .check-circle.pop{ animation:pop .15s ease-out; }
+
+  /* ---------- 更多按钮 ---------- */
+  .more-btn{
+    width:44px; height:44px; margin-right:-8px; flex:none;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--text-3); border-radius:12px; transition:background .15s ease-out, color .15s ease-out;
+  }
+  .more-btn:hover{ background:var(--primary-soft); color:var(--primary); }
+
+  /* ---------- 图标按钮 ---------- */
+  .icon-btn{
+    width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    color:var(--text-2); transition:background .15s ease-out, color .15s ease-out;
+  }
+  .icon-btn:hover{ background:var(--primary-soft); color:var(--primary); }
+  .icon-btn svg{ width:20px; height:20px; }
+
+  /* ---------- 标签 ---------- */
+  .tag{ font-size:11px; line-height:16px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
+  .tag-warn{ background:rgba(251,191,36,.15); color:var(--text-1); }
+  .tag-muted{ background:rgba(156,163,175,.15); color:var(--text-2); }
+  .tag-done{ background:var(--primary-soft); color:var(--primary); }
+
+  /* ---------- 连续徽章 ---------- */
+  .streak-badge{
+    display:flex; align-items:center; gap:2px; flex:none;
+    color:var(--text-2); font-size:12px; line-height:18px; font-variant-numeric:tabular-nums;
+  }
+  .streak-badge svg{ width:14px; height:14px; color:var(--warn); }
+
+  /* ---------- 周历条 ---------- */
+  .week-day{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:4px;
+    padding:6px 0; border-radius:12px; min-height:44px;
+    transition:background .15s ease-out;
+  }
+  .week-day:hover{ background:var(--primary-soft); }
+  .week-day .wd{ font-size:12px; line-height:18px; color:var(--text-3); }
+  .week-day .dnum{
+    width:32px; height:32px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:600; color:var(--text-1);
+    transition:background .15s ease-out, color .15s ease-out, box-shadow .15s ease-out;
+  }
+  .week-day.today .dnum{ background:var(--primary); color:#fff; }
+  .week-day.selected:not(.today) .dnum{ box-shadow:inset 0 0 0 2px var(--primary); color:var(--primary); }
+  .week-day .dot{ width:4px; height:4px; border-radius:50%; background:var(--primary); }
+  .week-day .dot.hide{ visibility:hidden; }
+
+  /* ---------- 底部导航 ---------- */
+  .tab-btn{
+    flex:1; height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:11px; line-height:16px; color:var(--text-3); position:relative;
+    transition:color .15s ease-out;
+  }
+  .tab-btn svg{ width:20px; height:20px; }
+  .tab-btn.active{ color:var(--primary); }
+  .tab-btn.active::before{
+    content:''; position:absolute; top:0; left:50%; transform:translateX(-50%);
+    width:24px; height:2px; border-radius:0 0 2px 2px; background:var(--primary);
+  }
+
+  /* ---------- 输入 ---------- */
+  .field{
+    width:100%; height:44px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); padding:0 12px; font-size:14px; color:var(--text-1);
+    transition:border-color .15s ease-out, box-shadow .15s ease-out;
+  }
+  .field::placeholder{ color:var(--text-3); }
+  .field:focus{ outline:none; border-color:var(--primary); }
+
+  /* ---------- 分段控件 / chips ---------- */
+  .seg{ display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--bg); border:1px solid var(--border); }
+  .seg-btn{
+    flex:1; height:36px; border-radius:12px; font-size:13px; font-weight:600; color:var(--text-2);
+    transition:background .15s ease-out, color .15s ease-out;
+  }
+  .seg-btn.active{ background:var(--primary); color:#fff; }
+  .chip{
+    height:36px; padding:0 12px; border-radius:12px; border:1px solid var(--border);
+    font-size:13px; color:var(--text-2); background:var(--card);
+    transition:all .15s ease-out;
+  }
+  .chip.active{ background:var(--primary-soft); border-color:var(--primary); color:var(--primary); }
+
+  /* ---------- 按钮 ---------- */
+  .btn{ height:44px; border-radius:12px; font-size:14px; font-weight:600; transition:all .12s ease-out; }
+  .btn-primary{ background:var(--primary); color:#fff; }
+  .btn-primary:hover{ background:#3B82F6; }
+  .btn-primary:active{ background:#2563EB; box-shadow:var(--shadow-pressed); transform:scale(.98); }
+  .btn-ghost{ background:var(--card); border:1px solid var(--border); color:var(--text-1); }
+  .btn-ghost:hover{ background:var(--bg); }
+  .btn-danger{ background:var(--card); border:1px solid var(--border); color:var(--danger); }
+  .btn:disabled, .btn[disabled]{ opacity:.45; cursor:not-allowed; }
+
+  /* ---------- 菜单项 ---------- */
+  .menu-item{
+    width:100%; height:48px; border-radius:12px; border:1px solid var(--border);
+    display:flex; align-items:center; gap:8px; padding:0 16px;
+    font-size:14px; color:var(--text-1); background:var(--card);
+    transition:background .15s ease-out;
+  }
+  .menu-item:hover:not(:disabled){ background:var(--bg); }
+  .menu-item:disabled{ opacity:.45; cursor:not-allowed; }
+  .menu-item svg{ width:18px; height:18px; color:var(--text-2); flex:none; }
+  .menu-item.danger{ color:var(--danger); }
+  .menu-item.danger svg{ color:var(--danger); }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    display:flex; align-items:center; gap:12px;
+    padding:12px 16px; border-radius:12px;
+    background:var(--toast-bg); color:var(--toast-fg); font-size:13px; line-height:20px;
+    box-shadow:var(--shadow-card);
+    transform:translateY(8px); opacity:0;
+    transition:transform .2s ease-out, opacity .2s ease-out;
+  }
+  .toast.show{ transform:translateY(0); opacity:1; }
+  .toast button{ color:var(--primary); font-weight:600; }
+
+  /* ---------- 打卡成功 Sheet ---------- */
+  .success-check{
+    width:56px; height:56px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--primary-soft); color:var(--primary);
+    animation:pop .15s ease-out;
+  }
+  .success-check svg{ width:28px; height:28px; stroke-width:2.4; }
+  .share-card{
+    width:100%; max-width:220px; aspect-ratio:3/4;
+    border:1px solid var(--border); border-radius:12px;
+    background:var(--card); box-shadow:var(--shadow-card);
+    padding:16px; display:flex; flex-direction:column;
+    text-align:left;
+  }
+
+  /* ---------- 成就 ---------- */
+  .badge-slot{
+    width:100%; aspect-ratio:1/1; border-radius:12px;
+    border:1px solid var(--border); background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--text-3); overflow:hidden; position:relative;
+  }
+  .badge-slot svg{ width:26px; height:26px; }
+  .badge-slot.unlocked{ background:var(--primary-soft); color:var(--primary); }
+  .badge-slot img{ width:100%; height:100%; object-fit:cover; }
+  .badge-edit{
+    position:absolute; right:4px; bottom:4px; width:22px; height:22px; border-radius:50%;
+    background:var(--card); border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    color:var(--text-2);
+  }
+  .badge-edit svg{ width:12px; height:12px; }
+
+  /* ---------- 统计 ---------- */
+  .stat-bar{ width:100%; border-radius:8px; background:var(--primary); transition:height .4s ease-out; }
+  .stat-bar.zero{ background:var(--border); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+
+<body>
+  <!-- 主内容区（桌面最大宽度 960 居中） -->
+  <main id="main" class="mx-auto w-full max-w-[960px] px-4 pt-6 pb-32"></main>
+
+  <!-- 底部 Tab -->
+  <nav id="tabbar" class="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--card)]" style="padding-bottom: env(safe-area-inset-bottom, 0px);"></nav>
+
+  <!-- 悬浮添加按钮 -->
+  <button id="fab" aria-label="添加任务"
+    class="fixed z-40 h-14 w-14 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-[var(--shadow-card)] transition-transform duration-150 hover:scale-[1.03] active:scale-95"
+    style="bottom: calc(72px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc((100vw - 960px) / 2 + 16px));">
+    <i data-lucide="plus" style="width:24px;height:24px"></i>
+  </button>
+
+  <div id="sheet-root"></div>
+  <div id="toast-root" class="fixed left-1/2 z-50 -translate-x-1/2 w-[calc(100%-32px)] max-w-[420px]" style="bottom: calc(84px + env(safe-area-inset-bottom, 0px));"></div>
+
+<script>
+/* =========================================================
+ * 不哇唧唧 · 今日打卡（单文件版 v3）
+ * 数据：localStorage（无后端、无登录）
+ * 结构：① 工具 ② 数据层 ③ 业务规则 ④ 渲染 ⑤ 交互 ⑥ 拖拽 ⑦ 提醒
+ * ========================================================= */
+
+/* ---------------- ① 工具函数 ---------------- */
+const pad = n => String(n).padStart(2, '0');
+const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const weekdayOf = d => (d.getDay() === 0 ? 7 : d.getDay());      // 1=周一 … 7=周日
+const todayKey = () => dateKey(new Date());
+const WD = ['', '一', '二', '三', '四', '五', '六', '日'];
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTime = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const daysBetween = (a, b) => Math.round((parseKey(a) - parseKey(b)) / 86400000);
+
+/* ---------------- ② 数据层 ---------------- */
+const STORE_KEY = 'buwa_today_v2';
+const THEME_KEY = 'buwa_theme';
+const DEFAULT_GROUPS = ['健康', '学习', '运动', '生活'];
+
+let state = {
+  tasks: [],                 // [{id,name,group,scheduleType,weekdays,startDate,enabled,sort,createdAt}]
+  checkins: {},              // checkins["taskId|dateKey"] = { status:'done'|'makeup'|'skip', ts, note }
+  groups: [...DEFAULT_GROUPS],
+  unlocked: [],              // 已解锁成就 code（永久保留）
+  badgeImages: {},           // code -> dataURL（MJStudio 生成的徽章图）
+  settings: { remindOn: false, remindTime: '20:00', lastRemindDate: '' },
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) state = Object.assign(state, JSON.parse(raw));
+  } catch (e) { console.warn('读取本地数据失败', e); }
+  state.tasks = state.tasks || [];
+  state.checkins = state.checkins || {};
+  state.groups = state.groups && state.groups.length ? state.groups : [...DEFAULT_GROUPS];
+  state.unlocked = state.unlocked || [];
+  state.badgeImages = state.badgeImages || {};
+  state.settings = Object.assign({ remindOn: false, remindTime: '20:00', lastRemindDate: '' }, state.settings || {});
+  // 迁移：老数据没有 sort 字段 → 按原顺序补上
+  state.tasks.forEach((t, i) => { if (typeof t.sort !== 'number') t.sort = i; });
+  state.tasks.sort((a, b) => a.sort - b.sort);
+  if (!localStorage.getItem(STORE_KEY)) seed();
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+
+/** 首次打开时造一点示例数据（可全部删除，删除后进入空状态） */
+function seed() {
+  const today = new Date();
+  const start = dateKey(addDays(today, -10));
+  state.tasks = [
+    { id: uid(), name: '喝水', group: '健康', scheduleType: 'daily',  weekdays: [],        startDate: start, enabled: true, sort: 0, createdAt: Date.now() },
+    { id: uid(), name: '阅读', group: '学习', scheduleType: 'daily',  weekdays: [],        startDate: start, enabled: true, sort: 1, createdAt: Date.now() + 1 },
+    { id: uid(), name: '跑步', group: '运动', scheduleType: 'weekly', weekdays: [1, 3, 5], startDate: start, enabled: true, sort: 2, createdAt: Date.now() + 2 },
+  ];
+  for (const task of state.tasks) {
+    for (let i = 1; i <= 7; i++) {
+      const k = dateKey(addDays(today, -i));
+      if (isScheduled(task, k)) state.checkins[task.id + '|' + k] = { status: 'done', ts: Date.now(), note: '' };
+    }
+  }
+  save();
+}
+
+/* ---------------- ③ 业务规则 ---------------- */
+const MAKEUP_LIMIT = 5;    // 单任务每月最多补卡次数
+const MAKEUP_DAYS = 30;    // 只能补最近 30 天
+
+/** 某天是否「应打卡」：每日 / 每周（指定周几） */
+function isScheduled(task, dateStr) {
+  if (!task.enabled) return false;
+  if (dateStr < task.startDate) return false;
+  if (task.scheduleType === 'daily') return true;
+  if (task.scheduleType === 'weekly') {
+    return (task.weekdays || []).includes(weekdayOf(parseKey(dateStr)));
+  }
+  return false;
+}
+
+function getCheckin(taskId, dateStr) { return state.checkins[taskId + '|' + dateStr] || null; }
+
+/** 状态：done | makeup | skip | todo | off（非应打卡日） */
+function statusOf(task, dateStr) {
+  const c = getCheckin(task.id, dateStr);
+  if (c) return c.status;
+  return isScheduled(task, dateStr) ? 'todo' : 'off';
+}
+
+/** 连续打卡天数（设计规范 4.2） */
+function streakOf(task, baseDate = new Date()) {
+  let d = new Date(baseDate); d.setHours(0, 0, 0, 0);
+  let st = statusOf(task, dateKey(d));
+  if (st === 'todo' || st === 'off') d = addDays(d, -1);
+
+  let streak = 0, guard = 0;
+  while (guard++ < 400) {
+    const k = dateKey(d);
+    const s = statusOf(task, k);
+    if (s === 'off' || s === 'skip') { d = addDays(d, -1); continue; }
+    if (s === 'done' || s === 'makeup') { streak++; d = addDays(d, -1); continue; }
+    break;
+  }
+  return streak;
+}
+
+/** 历史最长连续（只统计到昨天，今天未结束不算断） */
+function longestStreak(task) {
+  const today = todayKey();
+  let best = 0, cur = 0;
+  let d = parseKey(task.startDate);
+  const end = addDays(parseKey(today), -1);
+  let guard = 0;
+  while (d <= end && guard++ < 2000) {
+    const k = dateKey(d);
+    if (!isScheduled(task, k)) { d = addDays(d, 1); continue; }
+    const s = statusOf(task, k);
+    if (s === 'skip' || s === 'off') { d = addDays(d, 1); continue; }
+    if (s === 'done' || s === 'makeup') { cur++; best = Math.max(best, cur); }
+    else cur = 0;
+    d = addDays(d, 1);
+  }
+  const ts = statusOf(task, today);
+  if (ts === 'done' || ts === 'makeup') best = Math.max(best, cur + 1);
+  return best;
+}
+
+function scheduleLabel(task) {
+  if (task.scheduleType === 'weekly') {
+    return '每周' + (task.weekdays || []).map(n => WD[n]).join('');
+  }
+  return '每日';
+}
+
+function makeupUsed(taskId, monthKey) {
+  let n = 0;
+  for (const k in state.checkins) {
+    const [tid, date] = k.split('|');
+    if (tid !== taskId) continue;
+    if (state.checkins[k].status !== 'makeup') continue;
+    if (date.slice(0, 7) === monthKey) n++;
+  }
+  return n;
+}
+
+function canMakeup(task, dateStr) {
+  const today = todayKey();
+  if (dateStr >= today) return { ok: false, reason: '只能补过去的日期' };
+  const ago = daysBetween(today, dateStr);
+  if (ago > MAKEUP_DAYS) return { ok: false, reason: `只能补最近 ${MAKEUP_DAYS} 天内的记录` };
+  if (!isScheduled(task, dateStr)) return { ok: false, reason: '这一天不需要打卡' };
+  if (getCheckin(task.id, dateStr)) return { ok: false, reason: '这一天已有记录' };
+  const used = makeupUsed(task.id, dateStr.slice(0, 7));
+  if (used >= MAKEUP_LIMIT) return { ok: false, reason: `该月补卡次数已用完（${used}/${MAKEUP_LIMIT}）` };
+  return { ok: true, used, left: MAKEUP_LIMIT - used };
+}
+
+/* ---------- 成就 ---------- */
+const BADGES = [
+  { code: 'first',   name: '初出茅庐', desc: '第一次打卡',      icon: 'sparkles',    test: d => d.total >= 1 },
+  { code: 'streak3', name: '三日之约', desc: '连续打卡 3 天',   icon: 'flame',       test: d => d.maxStreak >= 3 },
+  { code: 'streak7', name: '七日之约', desc: '连续打卡 7 天',   icon: 'flame',       test: d => d.maxStreak >= 7 },
+  { code: 'streak15', name: '半月坚持', desc: '连续打卡 15 天', icon: 'flame',       test: d => d.maxStreak >= 15 },
+  { code: 'streak30', name: '月度达人', desc: '连续打卡 30 天', icon: 'trophy',      test: d => d.maxStreak >= 30 },
+  { code: 'streak100', name: '百日功成', desc: '连续打卡 100 天', icon: 'crown',     test: d => d.maxStreak >= 100 },
+  { code: 'count10', name: '十次打卡',  desc: '累计打卡 10 次',  icon: 'check-check', test: d => d.total >= 10 },
+  { code: 'count100', name: '百次打卡', desc: '累计打卡 100 次', icon: 'medal',       test: d => d.total >= 100 },
+  { code: 'alltask', name: '全能选手',  desc: '每个任务都打过卡', icon: 'layout-grid', test: d => d.allTasksTouched },
+  { code: 'early',   name: '早鸟',      desc: '8 点前完成打卡',  icon: 'sunrise',     test: d => d.early },
+  { code: 'night',   name: '夜猫子',    desc: '22 点后完成打卡', icon: 'moon',        test: d => d.late },
+  { code: 'perfect', name: '完美一周',  desc: '本周打卡率 100%', icon: 'star',        test: d => d.perfectWeek },
+];
+
+function achievementStats() {
+  const entries = Object.entries(state.checkins);
+  const done = entries.filter(([, v]) => v.status === 'done' || v.status === 'makeup');
+  const total = done.length;
+  const maxStreak = state.tasks.reduce((m, t) => Math.max(m, streakOf(t)), 0);
+  const touched = new Set(done.map(([k]) => k.split('|')[0]));
+  const allTasksTouched = state.tasks.length > 0 && state.tasks.every(t => touched.has(t.id));
+  const early = entries.some(([, v]) => v.status === 'done' && new Date(v.ts).getHours() < 8);
+  const late = entries.some(([, v]) => v.status === 'done' && new Date(v.ts).getHours() >= 22);
+
+  let cnt = 0, ok = true;
+  const now = new Date();
+  const wd = weekdayOf(now);
+  for (let i = 0; i < wd; i++) {
+    const k = dateKey(addDays(now, -i));
+    for (const t of state.tasks) {
+      if (!isScheduled(t, k)) continue;
+      cnt++;
+      if (!['done', 'makeup'].includes(statusOf(t, k))) ok = false;
+    }
+  }
+  const perfectWeek = cnt > 0 && ok;
+  return { total, maxStreak, allTasksTouched, early, late, perfectWeek };
+}
+
+/** 检测新解锁的成就：只增不减（永久保留），新解锁弹 toast */
+function checkAchievements(silent = false) {
+  const st = achievementStats();
+  const newly = [];
+  for (const b of BADGES) {
+    if (state.unlocked.includes(b.code)) continue;   // 已解锁的不再检查
+    if (b.test(st)) { state.unlocked.push(b.code); newly.push(b); }
+  }
+  if (newly.length) {
+    save();
+    if (!silent) {
+      const names = newly.map(b => b.name);
+      const msg = names.length === 1
+        ? `🎉 解锁成就：${names[0]}`
+        : `🎉 解锁成就：${names.slice(0, 2).join('、')}${names.length > 2 ? ` 等 ${names.length} 枚` : ''}`;
+      showToast(msg, null);
+    }
+  }
+  return newly;
+}
+
+/* ---------------- ④ 渲染 ---------------- */
+const TABS = [
+  { id: 'today', label: '今日', icon: 'calendar-check' },
+  { id: 'tasks', label: '任务', icon: 'list-checks' },
+  { id: 'stats', label: '统计', icon: 'bar-chart-3' },
+  { id: 'achv',  label: '成就', icon: 'award' },
+];
+
+let activeTab = 'today';
+let selectedDate = todayKey();
+let popKey = '';
+let theme = 'light';   // 视觉规范强制浅色，不再提供深色切换
+
+const $main = document.getElementById('main');
+const $tabbar = document.getElementById('tabbar');
+const $fab = document.getElementById('fab');
+
+function applyTheme(t) {
+  theme = t;
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem(THEME_KEY, t);
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return '夜深了';
+  if (h < 11) return '早上好';
+  if (h < 14) return '中午好';
+  if (h < 18) return '下午好';
+  return '晚上好';
+}
+
+function render() {
+  renderTabbar();
+  if (activeTab === 'today') {
+    $main.innerHTML = todayHTML();
+    $fab.style.display = 'flex';
+  } else if (activeTab === 'stats') {
+    $main.innerHTML = statsHTML();
+    $fab.style.display = 'none';
+  } else if (activeTab === 'achv') {
+    $main.innerHTML = achievementsHTML();
+    $fab.style.display = 'none';
+  } else {
+    $main.innerHTML = placeholderHTML(activeTab);
+    $fab.style.display = 'none';
+  }
+  if (window.lucide) lucide.createIcons();
+  popKey = '';
+}
+
+function renderTabbar() {
+  $tabbar.innerHTML = `<div class="mx-auto flex w-full max-w-[960px]">` + TABS.map(t => `
+    <button class="tab-btn ${t.id === activeTab ? 'active' : ''}" data-tab="${t.id}">
+      <i data-lucide="${t.icon}"></i>
+      <span>${t.label}</span>
+    </button>`).join('') + `</div>`;
+}
+
+/* ---- 今日页 HTML ---- */
+function todayHTML() {
+  const today = todayKey();
+  // 按 sort 字段排序（拖拽改 sort 后立即生效）
+  const list = state.tasks
+    .filter(t => isScheduled(t, selectedDate))
+    .slice()
+    .sort((a, b) => a.sort - b.sort);
+
+  const doneCount = state.tasks.filter(t => isScheduled(t, today) && ['done', 'makeup'].includes(statusOf(t, today))).length;
+  const totalCount = state.tasks.filter(t => isScheduled(t, today)).length;
+  const pct = totalCount ? Math.round(doneCount * 100 / totalCount) : 0;
+
+  const now = new Date();
+  const dateLine = `${now.getMonth() + 1}月${now.getDate()}日 周${WD[weekdayOf(now)]}`;
+
+  return `
+  <!-- 顶部：问候 + 日期 + 今日进度 + 主题/导出/提醒 -->
+  <header class="mb-6">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-[24px] leading-[32px] font-bold">${greeting()}</h1>
+        <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">${dateLine} · 今日 ${doneCount}/${totalCount} 已完成</p>
+      </div>
+      <div class="-mr-2 flex items-center">
+        <button class="icon-btn" data-action="remind" aria-label="打卡提醒"><i data-lucide="bell"></i></button>
+        <button class="icon-btn" data-action="export" aria-label="导出数据"><i data-lucide="download"></i></button>
+      </div>
+    </div>
+    <div class="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--border)]">
+      <div class="h-1 rounded-full bg-[var(--primary)] transition-[width] duration-200 ease-out" style="width:${pct}%"></div>
+    </div>
+  </header>
+
+  <!-- 周历条（近 7 天） -->
+  <section class="card mb-6 p-2">
+    <div class="flex justify-between">
+      ${weekStripHTML()}
+    </div>
+  </section>
+
+  <!-- 今日打卡列表 -->
+  <section>
+    <div class="mb-3 flex items-baseline justify-between">
+      <h2 class="text-[18px] leading-[28px] font-semibold">${selectedDate === today ? '今日打卡' : parseKey(selectedDate).getMonth() + 1 + '月' + parseKey(selectedDate).getDate() + '日打卡'}</h2>
+      <span class="text-[12px] leading-[18px] text-[var(--text-3)]">${list.length} 个任务</span>
+    </div>
+    ${list.length === 0 ? emptyHTML() : `<div class="flex flex-col gap-3" id="task-list">${list.map(t => taskCardHTML(t, selectedDate)).join('')}</div>`}
+  </section>`;
+}
+
+function weekStripHTML() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) days.push(addDays(new Date(), -i));
+  return days.map(d => {
+    const k = dateKey(d);
+    const isToday = k === todayKey();
+    const hasCheckin = state.tasks.some(t => ['done', 'makeup'].includes(statusOf(t, k)));
+    return `
+      <button class="week-day ${isToday ? 'today' : ''} ${k === selectedDate ? 'selected' : ''}" data-date="${k}">
+        <span class="wd">${WD[weekdayOf(d)]}</span>
+        <span class="dnum">${d.getDate()}</span>
+        <span class="dot ${hasCheckin ? '' : 'hide'}"></span>
+      </button>`;
+  }).join('');
+}
+
+function taskCardHTML(task, dateStr) {
+  const st = statusOf(task, dateStr);
+  const c = getCheckin(task.id, dateStr);
+  const streak = streakOf(task);
+  const cls = st === 'done' ? 'is-done' : st === 'skip' ? 'is-skip' : st === 'makeup' ? 'is-makeup' : '';
+  const circleCls = st === 'done' ? 'done' : st === 'skip' ? 'skip' : st === 'makeup' ? 'makeup' : '';
+  const icon = st === 'done' ? 'check' : st === 'skip' ? 'minus' : st === 'makeup' ? 'rotate-ccw' : '';
+  const isPop = popKey === task.id + '|' + dateStr;
+
+  let sub = '待打卡';
+  if (st === 'done') sub = '已打卡 ' + (c ? fmtTime(c.ts) : '');
+  else if (st === 'makeup') sub = '补卡';
+  else if (st === 'skip') sub = '已跳过';
+  if (c && c.note) sub += ' · ' + c.note;
+
+  const tag = st === 'done'   ? '<span class="tag tag-done">已打卡</span>'
+            : st === 'makeup' ? '<span class="tag tag-warn">补卡</span>'
+            : st === 'skip'   ? '<span class="tag tag-muted">已跳过</span>' : '';
+
+  return `
+  <div class="task-card ${cls}" data-id="${task.id}" data-date="${dateStr}">
+    <button class="check-btn" aria-label="打卡">
+      <span class="check-circle ${circleCls} ${isPop ? 'pop' : ''}">${icon ? `<i data-lucide="${icon}"></i>` : ''}</span>
+    </button>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <span class="task-name truncate">${esc(task.name)}</span>
+        ${tag}
+      </div>
+      <div class="task-sub truncate">${scheduleLabel(task)} · ${esc(sub)}</div>
+    </div>
+    <div class="streak-badge"><i data-lucide="flame"></i><span>${streak}</span></div>
+    <button class="more-btn" aria-label="更多"><i data-lucide="more-horizontal"></i></button>
+  </div>`;
+}
+
+function emptyHTML() {
+  return `
+  <div class="flex flex-col items-center justify-center py-16 text-center">
+    <div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+      <i data-lucide="calendar-plus" style="width:28px;height:28px"></i>
+    </div>
+    <p class="mt-4 text-[16px] font-semibold">今天还没有任务</p>
+    <p class="mt-1 text-[12px] text-[var(--text-2)]">点击下方按钮，添加第一个打卡任务</p>
+    <button id="empty-add" class="btn btn-primary mt-4 px-5">添加任务</button>
+  </div>`;
+}
+
+function placeholderHTML(tab) {
+  const t = TABS.find(x => x.id === tab);
+  return `
+  <div class="flex flex-col items-center justify-center py-24 text-center">
+    <div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+      <i data-lucide="${t.icon}" style="width:28px;height:28px"></i>
+    </div>
+    <p class="mt-4 text-[16px] font-semibold">${t.label}页面还在路上</p>
+    <p class="mt-1 text-[12px] text-[var(--text-2)]">下一版会补上</p>
+  </div>`;
+}
+
+/* ---- 统计页 ---- */
+function statsHTML() {
+  const today = todayKey();
+  const entries = Object.entries(state.checkins);
+  const totalDone = entries.filter(([, v]) => v.status === 'done' || v.status === 'makeup').length;
+
+  // 近 30 天打卡率（跳过不计入分母）
+  const now = new Date();
+  let sched = 0, doneCnt = 0;
+  for (let i = 0; i < 30; i++) {
+    const k = dateKey(addDays(now, -i));
+    for (const t of state.tasks) {
+      if (!isScheduled(t, k)) continue;
+      const s = statusOf(t, k);
+      if (s === 'skip') continue;
+      sched++;
+      if (s === 'done' || s === 'makeup') doneCnt++;
+    }
+  }
+  const rate = sched ? Math.round(doneCnt * 100 / sched) : 0;
+
+  const maxStreak = state.tasks.reduce((m, t) => Math.max(m, longestStreak(t)), 0);
+
+  // 近 7 天柱状图
+  const bars = [];
+  for (let i = 6; i >= 0; i--) {
+    const k = dateKey(addDays(now, -i));
+    const c = entries.filter(([key, v]) => key.split('|')[1] === k && (v.status === 'done' || v.status === 'makeup')).length;
+    const d = parseKey(k);
+    bars.push({ k, c, wd: WD[weekdayOf(d)], day: d.getDate() });
+  }
+  const maxBar = Math.max(1, ...bars.map(b => b.c));
+
+  // 各任务打卡率（近 30 天）
+  const taskRates = state.tasks.map(t => {
+    let s = 0, d = 0;
+    for (let i = 0; i < 30; i++) {
+      const k = dateKey(addDays(now, -i));
+      if (!isScheduled(t, k)) continue;
+      const st = statusOf(t, k);
+      if (st === 'skip') continue;
+      s++;
+      if (st === 'done' || st === 'makeup') d++;
+    }
+    return { t, s, d, rate: s ? Math.round(d * 100 / s) : 0, streak: streakOf(t) };
+  }).sort((a, b) => b.rate - a.rate);
+
+  // 断卡记录（近 30 天里应打卡却没打的，最近 6 条）
+  const misses = [];
+  for (let i = 1; i <= 30; i++) {
+    const k = dateKey(addDays(now, -i));
+    for (const t of state.tasks) {
+      if (!isScheduled(t, k)) continue;
+      if (statusOf(t, k) === 'todo') misses.push({ t, k });
+    }
+  }
+  misses.sort((a, b) => b.k.localeCompare(a.k));
+  const missList = misses.slice(0, 6);
+
+  return `
+  <header class="mb-6">
+    <h1 class="text-[24px] leading-[32px] font-bold">统计</h1>
+    <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">看看你的坚持有多厉害</p>
+  </header>
+
+  <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-4">
+    <div class="card p-4">
+      <p class="text-[12px] leading-[18px] text-[var(--text-2)]">总打卡数</p>
+      <p class="mt-1 text-[28px] leading-[34px] font-bold tabular-nums">${totalDone}</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[12px] leading-[18px] text-[var(--text-2)]">近 30 天打卡率</p>
+      <p class="mt-1 text-[28px] leading-[34px] font-bold tabular-nums">${rate}%</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[12px] leading-[18px] text-[var(--text-2)]">历史最长连续</p>
+      <p class="mt-1 text-[28px] leading-[34px] font-bold tabular-nums">${maxStreak}</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[12px] leading-[18px] text-[var(--text-2)]">任务数</p>
+      <p class="mt-1 text-[28px] leading-[34px] font-bold tabular-nums">${state.tasks.length}</p>
+    </div>
+  </section>
+
+  <section class="card p-4 mb-4">
+    <div class="flex items-baseline justify-between">
+      <h2 class="text-[14px] font-semibold">近 7 天打卡</h2>
+      <span class="text-[12px] text-[var(--text-3)]">${(bars.reduce((a, b) => a + b.c, 0) / 7).toFixed(1)} 次/天</span>
+    </div>
+    <div class="mt-4 flex items-end justify-between gap-2" style="height:120px">
+      ${bars.map(b => `
+        <div class="flex-1 flex flex-col items-center justify-end gap-2">
+          <span class="text-[12px] tabular-nums text-[var(--text-2)]">${b.c || ''}</span>
+          <div class="stat-bar ${b.c === 0 ? 'zero' : ''}" style="height:${Math.max(4, Math.round(80 * b.c / maxBar))}px"></div>
+          <span class="text-[12px] text-[var(--text-3)]">${b.wd}</span>
+        </div>`).join('')}
+    </div>
+  </section>
+
+  <section class="card p-4 mb-4">
+    <h2 class="text-[14px] font-semibold">各任务打卡率（近 30 天）</h2>
+    ${taskRates.length === 0 ? '<p class="mt-3 text-[12px] text-[var(--text-2)]">还没有任务</p>' : `
+    <div class="mt-3 flex flex-col gap-4">
+      ${taskRates.map(x => `
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-[14px] font-medium truncate">${esc(x.t.name)}</span>
+            <span class="text-[12px] tabular-nums text-[var(--text-2)]">${x.rate}% · 连续 ${x.streak} 天</span>
+          </div>
+          <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--border)]">
+            <div class="h-2 rounded-full bg-[var(--primary)] transition-[width] duration-200 ease-out" style="width:${x.rate}%"></div>
+          </div>
+        </div>`).join('')}
+    </div>`}
+  </section>
+
+  <section class="card p-4">
+    <h2 class="text-[14px] font-semibold">断卡记录（近 30 天）</h2>
+    ${missList.length === 0 ? '<p class="mt-3 text-[12px] text-[var(--text-2)]">太棒了，没有断卡记录 🎉</p>' : `
+    <div class="mt-3 flex flex-col gap-2">
+      ${missList.map(m => `
+        <div class="flex items-center gap-3">
+          <span class="text-[12px] tabular-nums text-[var(--text-3)] w-[52px]">${m.k.slice(5)}</span>
+          <span class="flex-1 text-[14px] truncate">${esc(m.t.name)}</span>
+          <span class="tag tag-muted">未打卡</span>
+        </div>`).join('')}
+    </div>`}
+  </section>`;
+}
+
+/* ---- 成就页 ---- */
+function achievementsHTML() {
+  const unlockedSet = new Set(state.unlocked);
+  const count = BADGES.filter(b => unlockedSet.has(b.code)).length;
+  const pct = Math.round(count * 100 / BADGES.length);
+  const st = achievementStats();
+  const lv = Math.min(9, 1 + Math.floor(st.total / 10));
+
+  return `
+  <header class="mb-6">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-[24px] leading-[32px] font-bold">成就</h1>
+        <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">把每一次坚持，变成一枚徽章</p>
+      </div>
+      <button class="btn btn-ghost mt-1 px-3 text-[12px]" data-action="mjstudio">生成成就图 ↗</button>
+    </div>
+  </header>
+
+  <section class="card mb-6 p-4">
+    <div class="flex items-baseline justify-between">
+      <p class="text-[14px] font-semibold">已获得 ${count} / ${BADGES.length} 枚徽章</p>
+      <span class="text-[12px] text-[var(--text-2)]">Lv.${lv} · 习惯养成中</span>
+    </div>
+    <div class="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--border)]">
+      <div class="h-1 rounded-full bg-[var(--primary)] transition-[width] duration-200 ease-out" style="width:${pct}%"></div>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+    ${BADGES.map(b => {
+      const on = unlockedSet.has(b.code);
+      const img = state.badgeImages[b.code];
+      return `
+      <div class="card p-4 flex flex-col items-center text-center ${on ? '' : 'opacity-60'}" data-badge="${b.code}">
+        <div class="badge-slot ${on ? 'unlocked' : ''}">
+          ${img ? `<img src="${img}" alt="${esc(b.name)}" />` : `<i data-lucide="${on ? b.icon : 'lock'}"></i>`}
+          <button class="badge-edit" data-upload="${b.code}" aria-label="上传徽章插画"><i data-lucide="image-plus"></i></button>
+        </div>
+        <p class="mt-2 text-[14px] leading-[22px] font-semibold">${b.name}</p>
+        <p class="text-[12px] leading-[18px] text-[var(--text-2)]">${b.desc}</p>
+        <p class="mt-1 text-[12px] leading-[18px] ${on ? 'text-[var(--primary)]' : 'text-[var(--text-3)]'}">${on ? '已获得' : '未解锁'}</p>
+      </div>`;
+    }).join('')}
+  </section>
+
+  <section class="card mt-6 p-4 flex items-center gap-3">
+    <div class="flex-1">
+      <p class="text-[14px] font-semibold">想要专属成就插画？</p>
+      <p class="text-[12px] text-[var(--text-2)]">去 MJStudio 生成后，点徽章右下角上传即可替换</p>
+    </div>
+    <button class="btn btn-primary px-4" data-action="mjstudio">去生成</button>
+  </section>`;
+}
+
+/* ---------------- ⑤ 交互 ---------------- */
+
+/* ⑤-1 打卡 / 撤销 */
+let lastAction = null;
+
+function setCheckin(taskId, dateStr, status, note) {
+  const key = taskId + '|' + dateStr;
+  lastAction = { key, prev: state.checkins[key] ? { ...state.checkins[key] } : null };
+  if (status === null) delete state.checkins[key];
+  else state.checkins[key] = { status, ts: Date.now(), note: note ?? (state.checkins[key]?.note || '') };
+  save();
+}
+
+function toggleCheck(taskId, dateStr) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const cur = getCheckin(taskId, dateStr);
+
+  if (cur) {
+    setCheckin(taskId, dateStr, null);
+    popKey = '';
+    render();
+    showToast('已撤销', null);
+    return;
+  }
+
+  const isToday = dateStr === todayKey();
+  if (!isToday) { openMakeupSheet(task, dateStr); return; }   // 过去日期 → 走补卡流程（可写备注）
+
+  setCheckin(taskId, dateStr, 'done');
+  popKey = taskId + '|' + dateStr;
+  render();
+  checkAchievements();
+  openSuccessSheet(task, streakOf(task));
+}
+
+function undoLast() {
+  if (!lastAction) return;
+  const { key, prev } = lastAction;
+  if (prev) state.checkins[key] = prev; else delete state.checkins[key];
+  save();
+  lastAction = null;
+  render();
+  showToast('已撤销', null);
+}
+
+/* ⑤-2 补卡 Sheet（带备注输入，一步完成） */
+function openMakeupSheet(task, dateStr) {
+  const mk = canMakeup(task, dateStr);
+  const d = parseKey(dateStr);
+  const dateLabel = `${d.getMonth() + 1}月${d.getDate()}日`;
+
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">补卡</h2>
+    <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">${esc(task.name)} · ${dateLabel}</p>
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">备注（可选）</label>
+    <input id="mk-note" class="field mt-2" placeholder="写一句补卡备注…" maxlength="50" />
+
+    <p class="mt-2 text-[12px] leading-[18px] text-[var(--text-3)]">
+      ${mk.ok ? `本月还可补卡 ${mk.left} 次` : mk.reason}
+    </p>
+
+    <div class="mt-4 flex gap-3">
+      <button class="btn btn-ghost flex-1" data-act="cancel">取消</button>
+      <button class="btn btn-primary flex-1" data-act="ok" ${mk.ok ? '' : 'disabled'}>确认补卡</button>
+    </div>
+  `);
+
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    if (btn.dataset.act === 'cancel') { closeSheet(); return; }
+    if (btn.dataset.act === 'ok') {
+      if (!canMakeup(task, dateStr).ok) return;
+      const note = panel.querySelector('#mk-note').value.trim();
+      setCheckin(task.id, dateStr, 'makeup', note);
+      popKey = task.id + '|' + dateStr;
+      render(); closeSheet();
+      showToast(`已补卡 · 连续 ${streakOf(task)} 天`, () => undoLast());
+      checkAchievements();
+    }
+  });
+}
+
+/* ⑤-3 打卡成功底部 Sheet */
+function openSuccessSheet(task, streak) {
+  const today = todayKey();
+  const doneCount = state.tasks.filter(t => isScheduled(t, today) && ['done', 'makeup'].includes(statusOf(t, today))).length;
+  const totalCount = state.tasks.filter(t => isScheduled(t, today)).length;
+  const now = new Date();
+  const dateLine = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <div class="flex flex-col items-center">
+      <div class="success-check"><i data-lucide="check"></i></div>
+      <h2 class="mt-3 text-[18px] leading-[28px] font-semibold">打卡成功</h2>
+      <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">${esc(task.name)} · 连续 ${streak} 天</p>
+      <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">今日进度 ${doneCount}/${totalCount}</p>
+
+      <!-- 分享卡片预览（3:4） -->
+      <div class="share-card mt-4">
+        <p class="text-[12px] leading-[18px] text-[var(--text-3)]">${dateLine}</p>
+        <p class="mt-2 text-[18px] leading-[26px] font-bold">${esc(task.name)}</p>
+        <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">已完成 · 连续 ${streak} 天</p>
+        <div class="flex-1"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-[12px] leading-[18px] text-[var(--text-3)]">不哇唧唧</span>
+          <span class="text-[12px] leading-[18px] text-[var(--primary)]">今日 ${doneCount}/${totalCount}</span>
+        </div>
+      </div>
+
+      <div class="mt-4 flex w-full gap-3">
+        <button class="btn btn-ghost flex-1" id="s-undo">撤销</button>
+        <button class="btn btn-primary flex-1" id="s-share">复制文案</button>
+      </div>
+      <button class="btn btn-ghost mt-2 w-full" id="s-image">保存分享图 (PNG)</button>
+      <button class="mt-2 w-full py-2 text-[12px] text-[var(--text-3)]" id="s-done">完成</button>
+    </div>
+  `);
+
+  panel.addEventListener('click', e => {
+    if (e.target.closest('#s-undo')) { closeSheet(); undoLast(); return; }
+    if (e.target.closest('#s-done')) { closeSheet(); return; }
+    if (e.target.closest('#s-share')) {
+      const text =
+        `【不哇唧唧】\n${dateLine}\n已完成「${task.name}」\n连续 ${streak} 天 · 今日 ${doneCount}/${totalCount}\n—— 一起打卡吧`;
+      copyText(text).then(ok => showToast(ok ? '分享文案已复制' : '复制失败，请手动复制', null));
+      return;
+    }
+    if (e.target.closest('#s-image')) {
+      const canvas = drawShareCard(task, streak, doneCount, totalCount);
+      canvas.toBlob(blob => {
+        if (!blob) { showToast('图片生成失败', null); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `buwa-share-${todayKey()}.png`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('分享图已保存', null);
+      }, 'image/png');
+    }
+  });
+}
+
+/** 用 canvas 画一张 720×960 的分享卡片，返回 canvas */
+function drawShareCard(task, streak, doneCount, totalCount) {
+  const W = 720, H = 960;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const dark = theme === 'dark';
+  const bg = dark ? '#171A21' : '#FFFFFF';
+  const pageBg = dark ? '#0F1115' : '#F1F5F9';
+  const ink = dark ? '#F3F4F6' : '#1F2937';
+  const sub = dark ? '#9CA3AF' : '#6B7280';
+  const border = dark ? '#262B36' : '#E5E7EB';
+  const primary = '#60A5FA';
+  const font = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+
+  ctx.fillStyle = pageBg; ctx.fillRect(0, 0, W, H);
+
+  // 卡片
+  const PAD = 40;
+  roundRect(ctx, PAD, PAD, W - PAD * 2, H - PAD * 2, 36);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = border; ctx.lineWidth = 2; ctx.stroke();
+
+  // 日期
+  const now = new Date();
+  const dateLine = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+  ctx.fillStyle = sub; ctx.font = `500 26px ${font}`;
+  ctx.fillText(dateLine, PAD + 48, PAD + 96);
+
+  // 勾选圆
+  const cx = PAD + 48 + 44, cy = PAD + 210;
+  ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.fillStyle = primary; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 18, cy + 2);
+  ctx.lineTo(cx - 4, cy + 16);
+  ctx.lineTo(cx + 22, cy - 14);
+  ctx.stroke();
+
+  // 任务名
+  ctx.fillStyle = ink; ctx.font = `700 58px ${font}`;
+  ctx.fillText(fitText(ctx, task.name, W - PAD * 2 - 96), PAD + 48, PAD + 340);
+
+  // 副标题
+  ctx.fillStyle = sub; ctx.font = `500 30px ${font}`;
+  ctx.fillText(`已完成 · 连续 ${streak} 天`, PAD + 48, PAD + 400);
+
+  // 底部
+  ctx.fillStyle = primary; ctx.font = `700 34px ${font}`;
+  ctx.fillText(`今日 ${doneCount}/${totalCount}`, PAD + 48, H - PAD - 130);
+  ctx.fillStyle = sub; ctx.font = `500 26px ${font}`;
+  ctx.fillText('不哇唧唧', PAD + 48, H - PAD - 70);
+
+  return c;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(s + '…').width > maxWidth) s = s.slice(0, -1);
+  return s + '…';
+}
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+/* ⑤-4 Toast */
+let toastTimer = null;
+function showToast(msg, onUndo) {
+  const root = document.getElementById('toast-root');
+  root.innerHTML = `
+    <div class="toast">
+      <span class="flex-1">${esc(msg)}</span>
+      ${onUndo ? '<button id="toast-undo">撤销</button>' : ''}
+    </div>`;
+  const el = root.firstElementChild;
+  requestAnimationFrame(() => el.classList.add('show'));
+  if (onUndo) {
+    root.querySelector('#toast-undo').addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      root.innerHTML = '';
+      onUndo();
+    });
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => { if (root.firstElementChild === el) root.innerHTML = ''; }, 220);
+  }, 5000);
+}
+
+/* ⑤-5 底部抽屉（通用） */
+function openSheet(innerHTML) {
+  const root = document.getElementById('sheet-root');
+  root.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <div class="absolute inset-0 opacity-0 transition-opacity duration-200 ease-out" style="background:var(--overlay)" data-close></div>
+      <div class="relative w-full max-w-[480px] rounded-t-[12px] sm:rounded-[12px] bg-[var(--card)] p-4 pb-6 shadow-[var(--shadow-card)] translate-y-3 opacity-0 transition-all duration-200 ease-out" data-panel>
+        ${innerHTML}
+      </div>
+    </div>`;
+  const overlay = root.querySelector('[data-close]');
+  const panel = root.querySelector('[data-panel]');
+  requestAnimationFrame(() => {
+    overlay.classList.remove('opacity-0');
+    panel.classList.remove('translate-y-3', 'opacity-0');
+  });
+  overlay.addEventListener('click', closeSheet);
+  if (window.lucide) lucide.createIcons();
+  return panel;
+}
+function closeSheet() { document.getElementById('sheet-root').innerHTML = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ⑤-6 任务菜单：补卡 / 跳过 / 撤销 / 备注 / 编辑 / 删除 */
+function openTaskMenu(taskId, dateStr) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const st = statusOf(task, dateStr);
+  const isToday = dateStr === todayKey();
+  const d = parseKey(dateStr);
+  const dateLabel = `${d.getMonth() + 1}月${d.getDate()}日`;
+  const cur = getCheckin(taskId, dateStr);
+  const note = cur?.note || '';
+  const mk = canMakeup(task, dateStr);
+
+  const items = [];
+  if ((st === 'todo' || st === 'skip') && !isToday) {
+    items.push(`
+      <button class="menu-item" data-act="makeup" ${mk.ok ? '' : 'disabled'}>
+        <i data-lucide="rotate-ccw"></i>
+        <span class="flex-1 text-left">补卡</span>
+        <span class="text-[12px] text-[var(--text-3)]">${mk.ok ? `本月还可 ${mk.left} 次` : ''}</span>
+      </button>`);
+    if (!mk.ok) items.push(`<p class="-mt-1 px-1 text-[12px] leading-[18px] text-[var(--text-3)]">${mk.reason}</p>`);
+  }
+  if (st === 'todo') {
+    items.push(`<button class="menu-item" data-act="skip"><i data-lucide="minus"></i>跳过${isToday ? '今天' : '这一天'}</button>`);
+  }
+  if (st === 'done' || st === 'makeup' || st === 'skip') {
+    items.push(`<button class="menu-item" data-act="undo"><i data-lucide="undo-2"></i>撤销打卡</button>`);
+  }
+  items.push(`<button class="menu-item" data-act="edit"><i data-lucide="pencil"></i>编辑任务</button>`);
+  items.push(`<button class="menu-item danger" data-act="delete"><i data-lucide="trash-2"></i>删除任务</button>`);
+
+  const statusText = st === 'done' ? '已打卡' : st === 'makeup' ? '补卡' : st === 'skip' ? '已跳过' : '待打卡';
+
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">${esc(task.name)}</h2>
+    <p class="text-[12px] leading-[18px] text-[var(--text-2)]">${dateLabel} · ${statusText}</p>
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">打卡备注</label>
+    <div class="mt-2 flex gap-2">
+      <input id="note-input" class="field flex-1" placeholder="写一句备注…" maxlength="50" value="${esc(note)}" />
+      <button class="btn btn-ghost px-4" data-act="save-note">保存</button>
+    </div>
+
+    <div class="mt-3 flex flex-col gap-2">${items.join('')}</div>
+  `);
+
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.act;
+
+    if (act === 'save-note') {
+      const val = panel.querySelector('#note-input').value.trim();
+      const key = taskId + '|' + dateStr;
+      if (!state.checkins[key]) { showToast('先打卡，再写备注吧', null); return; }
+      state.checkins[key].note = val;
+      save(); closeSheet(); render(); showToast('备注已保存', null);
+      return;
+    }
+    if (act === 'makeup') { closeSheet(); openMakeupSheet(task, dateStr); return; }
+    if (act === 'skip')   { setCheckin(taskId, dateStr, 'skip'); render(); closeSheet(); showToast('已跳过', () => undoLast()); return; }
+    if (act === 'undo')   { setCheckin(taskId, dateStr, null); render(); closeSheet(); showToast('已撤销', null); return; }
+    if (act === 'edit')   { closeSheet(); openTaskSheet(task); return; }
+    if (act === 'delete') { closeSheet(); confirmDelete(taskId); }
+  });
+}
+
+/* ⑤-7 删除二次确认 */
+function confirmDelete(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">删除任务</h2>
+    <p class="mt-1 text-[14px] leading-[22px] text-[var(--text-2)]">删除后「${esc(task.name)}」的打卡记录也会一起删除，确定吗？</p>
+    <div class="mt-6 flex gap-3">
+      <button class="btn btn-ghost flex-1" data-act="cancel">取消</button>
+      <button class="btn btn-danger flex-1" data-act="ok">删除</button>
+    </div>
+  `);
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    if (btn.dataset.act === 'cancel') { closeSheet(); return; }
+    if (btn.dataset.act === 'ok') {
+      state.tasks = state.tasks.filter(t => t.id !== taskId);
+      Object.keys(state.checkins).forEach(k => { if (k.startsWith(taskId + '|')) delete state.checkins[k]; });
+      save(); closeSheet(); render(); showToast('任务已删除', null);
+    }
+  });
+}
+
+/* ⑤-8 新建 / 编辑任务抽屉（同一套 UI） */
+function openTaskSheet(task = null) {
+  const editing = !!task;
+  let scheduleType = task ? task.scheduleType : 'daily';
+  let weekdays = task && task.weekdays ? [...task.weekdays] : [1, 2, 3, 4, 5];
+  let group = task ? task.group : (state.groups[0] || '健康');
+
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">${editing ? '编辑任务' : '新建任务'}</h2>
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">任务名称</label>
+    <input id="f-name" class="field mt-2" placeholder="例如：喝水" maxlength="20" value="${editing ? esc(task.name) : ''}" />
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">周期</label>
+    <div class="seg mt-2" id="f-seg">
+      <button class="seg-btn ${scheduleType === 'daily' ? 'active' : ''}" data-seg="daily">每日</button>
+      <button class="seg-btn ${scheduleType === 'weekly' ? 'active' : ''}" data-seg="weekly">每周</button>
+    </div>
+    <div id="f-weekdays" class="mt-3 ${scheduleType === 'weekly' ? 'flex' : 'hidden'} flex-wrap gap-2">
+      ${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="chip ${weekdays.includes(n) ? 'active' : ''}" data-wd="${n}">周${WD[n]}</button>`).join('')}
+    </div>
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">分组</label>
+    <div class="mt-2 flex flex-wrap gap-2" id="f-groups">
+      ${state.groups.map(g => `<button class="chip ${g === group ? 'active' : ''}" data-group="${esc(g)}">${esc(g)}</button>`).join('')}
+      <button class="chip" data-act="new-group">+ 新建分组</button>
+    </div>
+    <div id="f-newgroup" class="mt-2 hidden gap-2">
+      <input id="f-group-input" class="field flex-1" placeholder="分组名称" maxlength="8" />
+      <button class="btn btn-ghost px-4" data-act="add-group">添加</button>
+    </div>
+
+    <div class="mt-6 flex gap-3">
+      <button class="btn btn-ghost flex-1" id="f-cancel">取消</button>
+      <button class="btn btn-primary flex-1" id="f-save">${editing ? '保存修改' : '保存'}</button>
+    </div>
+  `);
+
+  const root = panel;
+
+  root.addEventListener('click', e => {
+    const seg = e.target.closest('[data-seg]');
+    if (seg) {
+      scheduleType = seg.dataset.seg;
+      root.querySelectorAll('[data-seg]').forEach(b => b.classList.toggle('active', b === seg));
+      root.querySelector('#f-weekdays').classList.toggle('hidden', scheduleType !== 'weekly');
+      return;
+    }
+    const wd = e.target.closest('[data-wd]');
+    if (wd) {
+      const n = Number(wd.dataset.wd);
+      weekdays = weekdays.includes(n) ? weekdays.filter(x => x !== n) : [...weekdays, n];
+      wd.classList.toggle('active');
+      return;
+    }
+    const g = e.target.closest('[data-group]');
+    if (g) {
+      group = g.dataset.group;
+      root.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('active', b === g));
+      return;
+    }
+    const actBtn = e.target.closest('[data-act]');
+    if (actBtn) {
+      if (actBtn.dataset.act === 'new-group') {
+        root.querySelector('#f-newgroup').classList.remove('hidden');
+        root.querySelector('#f-newgroup').classList.add('flex');
+        root.querySelector('#f-group-input').focus();
+        return;
+      }
+      if (actBtn.dataset.act === 'add-group') {
+        const name = root.querySelector('#f-group-input').value.trim();
+        if (!name) return;
+        if (!state.groups.includes(name)) state.groups.push(name);
+        group = name;
+        save();
+        const wrap = root.querySelector('#f-groups');
+        wrap.innerHTML = state.groups.map(g2 => `<button class="chip ${g2 === group ? 'active' : ''}" data-group="${esc(g2)}">${esc(g2)}</button>`).join('') +
+          `<button class="chip" data-act="new-group">+ 新建分组</button>`;
+        root.querySelector('#f-newgroup').classList.add('hidden');
+        root.querySelector('#f-group-input').value = '';
+        return;
+      }
+    }
+    if (e.target.id === 'f-cancel') { closeSheet(); return; }
+    if (e.target.id === 'f-save') {
+      const name = root.querySelector('#f-name').value.trim();
+      if (!name) { root.querySelector('#f-name').focus(); return; }
+      if (scheduleType === 'weekly' && weekdays.length === 0) return;
+
+      if (editing) {
+        task.name = name;
+        task.group = group;
+        task.scheduleType = scheduleType;
+        task.weekdays = scheduleType === 'weekly' ? [...weekdays].sort() : [];
+        save(); closeSheet(); render(); showToast('已保存修改', null);
+      } else {
+        const maxSort = state.tasks.reduce((m, t) => Math.max(m, t.sort || 0), -1);
+        state.tasks.push({
+          id: uid(), name, group,
+          scheduleType, weekdays: scheduleType === 'weekly' ? [...weekdays].sort() : [],
+          startDate: todayKey(), enabled: true, sort: maxSort + 1, createdAt: Date.now(),
+        });
+        save(); closeSheet(); render(); showToast(`已添加「${name}」`, null);
+      }
+    }
+  });
+}
+
+/* ⑤-9 导出 / 导入 */
+function openExportSheet() {
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">数据备份</h2>
+    <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">数据只存在这台设备的浏览器里，建议定期备份</p>
+    <div class="mt-4 flex flex-col gap-2">
+      <button class="menu-item" data-exp="json"><i data-lucide="file-json"></i>导出 JSON 备份（可恢复）</button>
+      <button class="menu-item" data-exp="csv"><i data-lucide="file-spreadsheet"></i>导出 CSV 打卡日志</button>
+      <button class="menu-item" data-exp="import"><i data-lucide="upload"></i>导入 JSON 备份</button>
+    </div>
+  `);
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-exp]');
+    if (!btn) return;
+    if (btn.dataset.exp === 'json') { exportJSON(); closeSheet(); }
+    else if (btn.dataset.exp === 'csv') { exportCSV(); closeSheet(); }
+    else if (btn.dataset.exp === 'import') { closeSheet(); pickImportFile(); }
+  });
+}
+
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportJSON() {
+  download(`buwa-backup-${todayKey()}.json`, JSON.stringify(state, null, 2), 'application/json');
+  showToast('JSON 已导出', null);
+}
+
+function exportCSV() {
+  const rows = [['日期', '任务名', '分组', '状态', '打卡时间', '备注', '是否补卡']];
+  const label = { done: '已打卡', makeup: '补卡', skip: '跳过' };
+  const keys = Object.keys(state.checkins).sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]));
+  for (const k of keys) {
+    const [tid, date] = k.split('|');
+    const t = state.tasks.find(x => x.id === tid);
+    const v = state.checkins[k];
+    rows.push([
+      date,
+      t ? t.name : '(已删除)',
+      t ? t.group : '',
+      label[v.status] || v.status,
+      v.ts ? fmtTime(v.ts) : '',
+      v.note || '',
+      v.status === 'makeup' ? '是' : '否',
+    ]);
+  }
+  const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  download(`buwa-checkins-${todayKey()}.csv`, csv, 'text/csv;charset=utf-8');
+  showToast('CSV 已导出', null);
+}
+
+function pickImportFile() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || !Array.isArray(data.tasks)) throw new Error('格式不对');
+        const cnt = Object.keys(data.checkins || {}).length;
+        confirmImport(data, cnt);
+      } catch (err) {
+        showToast('导入失败：不是有效的备份文件', null);
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+function confirmImport(data, cnt) {
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">导入备份</h2>
+    <p class="mt-1 text-[14px] leading-[22px] text-[var(--text-2)]">将覆盖当前数据（${data.tasks.length} 个任务，${cnt} 条打卡记录），确定吗？</p>
+    <div class="mt-6 flex gap-3">
+      <button class="btn btn-ghost flex-1" data-act="cancel">取消</button>
+      <button class="btn btn-primary flex-1" data-act="ok">确认导入</button>
+    </div>
+  `);
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    if (btn.dataset.act === 'cancel') { closeSheet(); return; }
+    if (btn.dataset.act === 'ok') {
+      state.tasks = (data.tasks || []).map((t, i) => ({ ...t, sort: typeof t.sort === 'number' ? t.sort : i }));
+      state.checkins = data.checkins || {};
+      state.groups = data.groups && data.groups.length ? data.groups : [...DEFAULT_GROUPS];
+      state.unlocked = data.unlocked || [];
+      state.badgeImages = data.badgeImages || {};
+      state.settings = Object.assign({ remindOn: false, remindTime: '20:00', lastRemindDate: '' }, data.settings || {});
+      save(); closeSheet(); render(); showToast(`导入成功：${state.tasks.length} 个任务`, null);
+      checkAchievements();
+    }
+  });
+}
+
+/* ⑤-10 成就徽章插画上传 */
+function pickBadgeImage(code) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.onchange = () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // 压缩到 256×256，避免 localStorage 撑爆
+        const size = 256;
+        const cv = document.createElement('canvas');
+        cv.width = size; cv.height = size;
+        const ctx = cv.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        state.badgeImages[code] = cv.toDataURL('image/jpeg', 0.8);
+        save(); render(); showToast('徽章插画已更新', null);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+
+/* ⑤-11 浏览器打卡提醒 */
+let remindTimer = null;
+function initRemind() {
+  if (remindTimer) clearInterval(remindTimer);
+  remindTimer = setInterval(checkRemind, 30000);
+  checkRemind();
+}
+function checkRemind() {
+  const s = state.settings;
+  if (!s.remindOn) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date();
+  const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (hm < (s.remindTime || '20:00')) return;
+  if (s.lastRemindDate === todayKey()) return;
+  const pending = state.tasks.filter(t => isScheduled(t, todayKey()) && statusOf(t, todayKey()) === 'todo').length;
+  if (pending === 0) return;
+  try {
+    new Notification('不哇唧唧 · 打卡提醒', { body: `今天还有 ${pending} 个任务没完成，去打个卡吧～` });
+  } catch (e) { /* 忽略 */ }
+  s.lastRemindDate = todayKey();
+  save();
+}
+
+function openRemindSheet() {
+  const s = state.settings;
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const permText = perm === 'granted' ? '已允许' : perm === 'denied' ? '已拒绝（需到浏览器设置里开启）' : perm === 'unsupported' ? '当前浏览器不支持' : '未授权';
+
+  const panel = openSheet(`
+    <div class="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--border)]"></div>
+    <h2 class="text-[18px] leading-[28px] font-semibold">打卡提醒</h2>
+    <p class="mt-1 text-[12px] leading-[18px] text-[var(--text-2)]">页面打开时到点推送系统通知（可添加到主屏保持后台）</p>
+
+    <div class="mt-4 flex items-center justify-between">
+      <span class="text-[14px]">每日提醒</span>
+      <button class="chip ${s.remindOn ? 'active' : ''}" data-r="toggle">${s.remindOn ? '已开启' : '已关闭'}</button>
+    </div>
+
+    <label class="mt-4 block text-[12px] leading-[18px] text-[var(--text-2)]">提醒时间</label>
+    <input type="time" id="r-time" class="field mt-2" value="${s.remindTime}" />
+
+    <p class="mt-3 text-[12px] leading-[18px] text-[var(--text-3)]">通知权限：${permText}</p>
+
+    <div class="mt-4 flex gap-3">
+      <button class="btn btn-ghost flex-1" data-r="test">测试提醒</button>
+      <button class="btn btn-primary flex-1" data-r="close">完成</button>
+    </div>
+  `);
+
+  panel.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-r]');
+    if (!btn) return;
+    const act = btn.dataset.r;
+    if (act === 'close') { closeSheet(); return; }
+    if (act === 'toggle') {
+      const next = !state.settings.remindOn;
+      if (next && 'Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (err) { /* ignore */ }
+      }
+      state.settings.remindOn = next;
+      save();
+      closeSheet(); openRemindSheet();
+      return;
+    }
+    if (act === 'test') {
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
+        showToast('请先允许浏览器通知权限', null);
+        return;
+      }
+      new Notification('不哇唧唧 · 打卡提醒', { body: '这是一条测试提醒 👋' });
+    }
+  });
+
+  const timeInput = panel.querySelector('#r-time');
+  timeInput.addEventListener('change', () => {
+    state.settings.remindTime = timeInput.value || '20:00';
+    save();
+    showToast(`提醒时间已设为 ${state.settings.remindTime}`, null);
+  });
+}
+
+/* ⑤-12 拖拽排序（长按 450ms 进入拖拽；交换 sort 值） */
+let pressTimer = null;
+let longPressed = false;
+let drag = null;
+let downY = 0;
+
+function startDrag(id) {
+  drag = { id };
+  longPressed = true;
+  document.body.style.touchAction = 'none';
+  const el = document.querySelector(`.task-card[data-id="${id}"]`);
+  if (el) el.classList.add('dragging');
+  if (navigator.vibrate) navigator.vibrate(10);
+}
+
+function endDrag() {
+  if (!drag) return;
+  const el = document.querySelector(`.task-card[data-id="${drag.id}"]`);
+  if (el) el.classList.remove('dragging');
+  drag = null;
+  document.body.style.touchAction = '';
+  showToast('顺序已保存', null);
+  setTimeout(() => { longPressed = false; }, 60);
+}
+
+function swapTasks(idA, idB) {
+  const a = state.tasks.find(t => t.id === idA);
+  const b = state.tasks.find(t => t.id === idB);
+  if (!a || !b) return;
+  const tmp = a.sort; a.sort = b.sort; b.sort = tmp;   // 交换 sort 值
+  save();
+  render();
+  const el = document.querySelector(`.task-card[data-id="${idA}"]`);
+  if (el) el.classList.add('dragging');
+}
+
+/* ⑤-13 事件绑定 */
+$tabbar.addEventListener('click', e => {
+  const btn = e.target.closest('[data-tab]');
+  if (!btn) return;
+  activeTab = btn.dataset.tab;
+  render();
+});
+
+$main.addEventListener('click', e => {
+  if (longPressed) { longPressed = false; return; }
+
+  const day = e.target.closest('.week-day');
+  if (day) { selectedDate = day.dataset.date; render(); return; }
+
+  if (e.target.closest('#empty-add')) { openTaskSheet(); return; }
+
+  const up = e.target.closest('[data-upload]');
+  if (up) { pickBadgeImage(up.dataset.upload); return; }
+
+  const action = e.target.closest('[data-action]');
+  if (action) {
+    const a = action.dataset.action;
+    if (a === 'theme') { applyTheme(theme === 'dark' ? 'light' : 'dark'); render(); }
+    if (a === 'export') openExportSheet();
+    if (a === 'remind') openRemindSheet();
+    if (a === 'mjstudio') showToast('MJStudio 生成成就图：预留入口，暂未接入', null);
+    return;
+  }
+
+  const card = e.target.closest('.task-card');
+  if (!card) return;
+  if (e.target.closest('.more-btn')) { openTaskMenu(card.dataset.id, card.dataset.date); return; }
+  if (e.target.closest('.check-btn')) toggleCheck(card.dataset.id, card.dataset.date);
+});
+
+$main.addEventListener('pointerdown', e => {
+  const card = e.target.closest('.task-card');
+  if (!card) return;
+  if (e.target.closest('.more-btn')) return;
+  longPressed = false;
+  downY = e.clientY;
+  pressTimer = setTimeout(() => startDrag(card.dataset.id), 450);
+});
+
+document.addEventListener('pointermove', e => {
+  if (!drag) {
+    if (pressTimer && Math.abs(e.clientY - downY) > 8) { clearTimeout(pressTimer); pressTimer = null; }
+    return;
+  }
+  e.preventDefault();
+  const cards = [...document.querySelectorAll('.task-card')];
+  const idx = cards.findIndex(c => c.dataset.id === drag.id);
+  if (idx < 0) return;
+  const y = e.clientY;
+  if (idx < cards.length - 1) {
+    const next = cards[idx + 1].getBoundingClientRect();
+    if (y > next.top + next.height / 2) { swapTasks(drag.id, cards[idx + 1].dataset.id); return; }
+  }
+  if (idx > 0) {
+    const prev = cards[idx - 1].getBoundingClientRect();
+    if (y < prev.bottom - prev.height / 2) { swapTasks(drag.id, cards[idx - 1].dataset.id); }
+  }
+}, { passive: false });
+
+document.addEventListener('pointerup', () => {
+  clearTimeout(pressTimer); pressTimer = null;
+  if (drag) endDrag();
+});
+document.addEventListener('pointercancel', () => {
+  clearTimeout(pressTimer); pressTimer = null;
+  if (drag) endDrag();
+});
+
+$fab.addEventListener('click', () => openTaskSheet());
+
+/* ---------------- 启动 ---------------- */
+applyTheme(theme);
+load();
+render();
+checkAchievements(true);   // 老数据补解锁（静默，不弹提示）
+initRemind();
+</script>
+</body>
+</html>
